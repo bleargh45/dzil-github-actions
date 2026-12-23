@@ -1,0 +1,172 @@
+---
+# Reusable CI workflow for Dist::Zilla based distributions.
+#
+# Two stages:
+#   1. Build a release tarball with a current Perl, just as the author would.
+#   2. Test that tarball across a matrix of Perl versions, just as CPAN users
+#      would install it.
+#
+# Call it from a distribution's own workflow, which owns the triggers:
+#
+#   jobs:
+#     ci:
+#       uses: bleargh45/dzil-github-actions/.github/workflows/dzil-ci.yml@v1
+#       with:
+#         since-perl: "5.10"
+name: dzil CI
+
+on:
+  workflow_call:
+    inputs:
+      since-perl:
+        description: "Oldest Perl version to test the tarball against (e.g. 5.10)."
+        type: string
+        required: true
+      recommends:
+        description: "Test with recommended deps installed: 'without', 'with', or 'both'."
+        type: string
+        default: "without"
+      apt-packages:
+        description: "Space-separated Debian packages to install in every job."
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  perl-versions:
+    name: "Retrieve available perl-tester versions"
+    runs-on: ubuntu-latest
+
+    outputs:
+      perl-versions: ${{ steps.action.outputs.perl-versions }}
+
+    steps:
+      - id: action
+        uses: perl-actions/perl-versions@v2
+        with:
+          since-perl: ${{ inputs.since-perl }}
+
+  build:
+    name: "Build a distribution tarball"
+    runs-on: ubuntu-latest
+
+    container:
+      image: perldocker/perl-tester:latest
+
+    steps:
+      - name: Install Debian packages
+        if: ${{ inputs.apt-packages != '' }}
+        # Passed through the environment rather than interpolated into the
+        # script, so the input is never parsed as shell; it is left unquoted
+        # on purpose, to split it into one argument per package.
+        env:
+          APT_PACKAGES: ${{ inputs.apt-packages }}
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends $APT_PACKAGES
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Perl version
+        run: perl -V
+
+      - name: DZil version
+        run: dzil --version
+
+      - name: Install CPM + Dist::Zilla Author Bundle
+        uses: perl-actions/install-with-cpm@v2
+        with:
+          sudo: false
+          install: Dist::Zilla::PluginBundle::Author::GTERMARS
+
+      - name: Install author dependencies
+        # With no module names, "cpm install" falls back to the cpanfile, so
+        # skip it when nothing is missing.
+        run: |
+          deps=$(dzil listdeps --author --missing)
+          if [ -n "$deps" ]; then
+            cpm install -g --no-test --show-build-log-on-failure $deps
+          fi
+
+      - name: Test
+        run: dzil test --all
+
+      - name: Build tarball
+        run: dzil build
+
+      - name: Upload tarball artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: tarball
+          path: "*.tar.gz"
+
+      - name: Archive CPM logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: cpm-build-log
+          path: ~/.perl-cpm/build.log*
+
+  test:
+    name: "Perl v${{ matrix.perl-version }} / ${{ matrix.recommends }}"
+    needs:
+      - build
+      - perl-versions
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        perl-version: ${{ fromJson(needs.perl-versions.outputs.perl-versions) }}
+        # Map the "recommends" input to cpanm flags; any other value yields an
+        # empty matrix, which fails the run rather than silently testing less.
+        recommends: ${{ fromJson('{"without":["--without-recommends"],"with":["--with-recommends"],"both":["--with-recommends","--without-recommends"]}')[inputs.recommends] }}
+
+    container:
+      image: perldocker/perl-tester:${{ matrix.perl-version }}
+
+    steps:
+      - name: Install Debian packages
+        if: ${{ inputs.apt-packages != '' }}
+        env:
+          APT_PACKAGES: ${{ inputs.apt-packages }}
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends $APT_PACKAGES
+
+      - name: Download tarball artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: tarball
+
+      - name: Unpack tarball
+        run: tar -xz --strip-components 1 -f *.tar.gz
+
+      - name: Perl version
+        run: perl -V
+
+      - name: Install dependencies
+        uses: perl-actions/install-with-cpanm@v2
+        with:
+          sudo: false
+          args: "--installdeps . ${{ matrix.recommends }}"
+
+      - name: Build
+        run: |
+          perl Makefile.PL
+          make
+
+      - name: Test
+        run: make test
+
+      - name: Archive CPANM logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          # Artifact names must be unique within a run, so name each matrix
+          # leg's log after its own matrix values.
+          name: cpanm-build-log-perl-${{ matrix.perl-version }}${{ matrix.recommends }}
+          path: ~/.cpanm/work/*/build.log

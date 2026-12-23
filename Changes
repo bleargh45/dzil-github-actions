@@ -9,6 +9,9 @@
       distribution name.
     - Sample distribution now builds a Makefile.PL, MANIFEST and META.json, so
       it can pass its own CI.
+    - Add a reusable "dzil-ci.yml" workflow, which other repositories can call
+      by reference instead of copying a sample workflow; takes "since-perl",
+      "recommends" and "apt-packages" inputs.
 
 0.05      2023-03-12 20:50:59-07:00 America/Vancouver
     - Run a scheduled CI build weekly

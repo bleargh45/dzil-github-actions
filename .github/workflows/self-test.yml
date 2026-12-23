@@ -1,0 +1,23 @@
+---
+# CI for this repository: run the reusable workflow against the sample
+# distribution in this repo.  The local "./" reference uses the workflow from
+# the same commit, so every push tests exactly what it contains.
+name: Self-test
+
+on:
+  push:
+    branches:
+      - "*"
+  pull_request:
+    branches:
+      - "*"
+  schedule:
+    - cron: "15 6 * * 0"  # Once weekly, on Sundays
+
+jobs:
+  ci:
+    uses: ./.github/workflows/dzil-ci.yml
+    with:
+      # The oldest perl-tester image, so the plumbing is proven on every Perl
+      # a caller might ask for.
+      since-perl: "5.08"
