@@ -1,4 +1,4 @@
-package Sample;
+package Dist::Zilla::GitHub::Actions;
 
 our $VERSION = '0.06';
 
