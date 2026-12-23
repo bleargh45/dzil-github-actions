@@ -1,4 +1,6 @@
 {{$NEXT}}
+
+v1.0.0    2026-12-23 15:05:32-07:00 America/Vancouver
     - Output information on DZil version.
     - Renamed to Dist-Zilla-GitHub-Actions, as the repository is now
       "dzil-github-actions".
