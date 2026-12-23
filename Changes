@@ -7,6 +7,8 @@
       "dzil --version" step, and archiving of install logs on failure.
     - Main module renamed to Dist::Zilla::GitHub::Actions, to match the
       distribution name.
+    - Sample distribution now builds a Makefile.PL, MANIFEST and META.json, so
+      it can pass its own CI.
 
 0.05      2023-03-12 20:50:59-07:00 America/Vancouver
     - Run a scheduled CI build weekly
