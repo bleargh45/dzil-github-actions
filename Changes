@@ -1,5 +1,7 @@
 {{$NEXT}}
     - Output information on DZil version.
+    - Renamed to Dist-Zilla-GitHub-Actions, as the repository is now
+      "dzil-github-actions".
 
 0.05      2023-03-12 20:50:59-07:00 America/Vancouver
     - Run a scheduled CI build weekly
