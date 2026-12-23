@@ -1,0 +1,41 @@
+---
+name: "Prepare a Dist::Zilla build"
+description: >-
+  Report the Perl and Dist::Zilla versions, then install the plugins, bundles
+  and author dependencies that dist.ini needs, so that "dzil test" and
+  "dzil build" can run.  Expects the distribution's source in the working
+  directory, in a perldocker/perl-tester image.
+
+runs:
+  using: composite
+  steps:
+    - name: Perl version
+      shell: bash
+      run: perl -V
+
+    - name: DZil version
+      shell: bash
+      run: dzil --version
+
+    # Two passes, because "dzil listdeps" has to load every plugin named in
+    # dist.ini before it can list anything, while "dzil authordeps" reads
+    # dist.ini without loading any of them.  So first install the missing
+    # plugins and bundles (for my dists, the author bundle), then the rest.
+    #
+    # With no module names, "cpm install" falls back to the cpanfile, so each
+    # pass is skipped when nothing is missing.
+    - name: Install Dist::Zilla plugins and bundles
+      shell: bash
+      run: |
+        deps=$(dzil authordeps --missing)
+        if [ -n "$deps" ]; then
+          cpm install -g --no-test --show-build-log-on-failure $deps
+        fi
+
+    - name: Install author dependencies
+      shell: bash
+      run: |
+        deps=$(dzil listdeps --author --missing)
+        if [ -n "$deps" ]; then
+          cpm install -g --no-test --show-build-log-on-failure $deps
+        fi

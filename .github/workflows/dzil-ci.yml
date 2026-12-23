@@ -13,6 +13,10 @@
 #       uses: bleargh45/dzil-github-actions/.github/workflows/dzil-ci.yml@v1
 #       with:
 #         since-perl: "5.10"
+#
+# The steps that prepare each stage live in composite actions under actions/,
+# so that other workflows can share them; each job fetches them from this
+# workflow's own commit (see "Fetch dzil-github-actions" below).
 name: dzil CI
 
 on:
@@ -70,32 +74,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Perl version
-        run: perl -V
-
-      - name: DZil version
-        run: dzil --version
-
-      # Two passes, because "dzil listdeps" has to load every plugin named in
-      # dist.ini before it can list anything, while "dzil authordeps" reads
-      # dist.ini without loading any of them.  So first install the missing
-      # plugins and bundles (for my dists, the author bundle), then the rest.
+      # A reusable workflow can't refer to its own repository's actions with
+      # "./" (that is the caller's repository), and "uses:" takes no
+      # expressions, so check this repository out at the commit this workflow
+      # came from, and use the actions from there.  That keeps the actions in
+      # step with the workflow, for a "v1" caller and a self-test branch alike.
       #
-      # With no module names, "cpm install" falls back to the cpanfile, so each
-      # pass is skipped when nothing is missing.
-      - name: Install Dist::Zilla plugins and bundles
-        run: |
-          deps=$(dzil authordeps --missing)
-          if [ -n "$deps" ]; then
-            cpm install -g --no-test --show-build-log-on-failure $deps
-          fi
+      # This comes after the distribution's checkout, which would otherwise
+      # empty the directory first; "dzil" leaves dot-directories out of the
+      # build, so the copy never reaches the tarball.
+      - name: Fetch dzil-github-actions
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .dzil-github-actions
 
-      - name: Install author dependencies
-        run: |
-          deps=$(dzil listdeps --author --missing)
-          if [ -n "$deps" ]; then
-            cpm install -g --no-test --show-build-log-on-failure $deps
-          fi
+      - name: Prepare the build
+        uses: ./.dzil-github-actions/actions/dzil-prepare
 
       - name: Test
         run: dzil test --all
@@ -143,6 +139,14 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends $APT_PACKAGES
 
+      # See the build job for why.
+      - name: Fetch dzil-github-actions
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .dzil-github-actions
+
       - name: Download tarball artifact
         uses: actions/download-artifact@v8
         with:
@@ -151,19 +155,10 @@ jobs:
       - name: Unpack tarball
         run: tar -xz --strip-components 1 -f *.tar.gz
 
-      - name: Perl version
-        run: perl -V
-
-      - name: Install dependencies
-        uses: perl-actions/install-with-cpanm@v2
+      - name: Prepare the distribution
+        uses: ./.dzil-github-actions/actions/dist-prepare
         with:
-          sudo: false
-          args: "--installdeps . ${{ matrix.recommends }}"
-
-      - name: Build
-        run: |
-          perl Makefile.PL
-          make
+          cpanm-args: ${{ matrix.recommends }}
 
       - name: Test
         run: make test

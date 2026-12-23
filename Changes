@@ -1,4 +1,7 @@
 {{$NEXT}}
+    - The workflow's steps now live in two composite actions, "dzil-prepare"
+      and "dist-prepare", fetched from the workflow's own commit, so that
+      other workflows can share them.  No change for callers.
 
 v1.0.0    2026-12-23 15:05:32-07:00 America/Vancouver
     - Output information on DZil version.

@@ -1,0 +1,31 @@
+---
+name: "Prepare a distribution for testing"
+description: >-
+  Install an unpacked distribution's dependencies from its own metadata, the
+  way a CPAN client would, then run "perl Makefile.PL" and "make".  Running
+  the tests is left to the caller.
+
+inputs:
+  cpanm-args:
+    description: "Extra arguments for cpanm, e.g. --with-recommends."
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Perl version
+      shell: bash
+      run: perl -V
+
+    - name: Install dependencies
+      uses: perl-actions/install-with-cpanm@v2
+      with:
+        sudo: false
+        args: "--installdeps . ${{ inputs.cpanm-args }}"
+
+    - name: Build
+      shell: bash
+      run: |
+        perl Makefile.PL
+        make
