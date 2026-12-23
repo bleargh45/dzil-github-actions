@@ -21,3 +21,11 @@ jobs:
       # The oldest perl-tester image, so the plumbing is proven on every Perl
       # a caller might ask for.
       since-perl: "5.08"
+
+  # The sample distribution doesn't use mod_perl, so this proves the Apache
+  # and mod_perl builds and the non-root test runs, not Apache::Test itself.
+  modperl:
+    uses: ./.github/workflows/dzil-ci-modperl.yml
+    with:
+      # The same floor as my Apache2 distributions.
+      since-perl: "5.22"

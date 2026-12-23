@@ -115,6 +115,28 @@ reads F<dist.ini> without loading anything, and names the missing plugins and
 bundles; once they're installed, C<dzil listdeps --author> lists the rest.  So
 any distribution whose plugins are on CPAN works, without naming them anywhere.
 
+=head2 Distributions that need mod_perl
+
+Distributions that test against a running Apache (e.g. with C<Apache::Test>)
+call F<dzil-ci-modperl.yml> instead, with the same C<since-perl> and
+C<recommends> inputs:
+
+  jobs:
+    ci:
+      uses: bleargh45/dzil-github-actions/.github/workflows/dzil-ci-modperl.yml@v1
+      with:
+        since-perl: "5.22"
+
+It runs the same two stages, with two additions in every job: it builds Apache
+httpd and mod_perl from source against that job's Perl (Debian's mod_perl
+package is built against the system Perl, not the one in the image), and it
+runs the tests verbosely as a non-root user, as Apache refuses to start as
+root.
+
+Both workflows share their steps through composite actions in F<actions/>:
+F<dzil-prepare> and F<dist-prepare> for the two stages, and F<modperl-prepare>
+for the Apache and mod_perl builds.
+
 =head2 Versioning
 
 Callers use the C<v1> tag, which moves forward with each compatible release.
@@ -122,11 +144,12 @@ Each release also gets a fixed tag (e.g. C<v1.0.0>), for pinning or rolling
 back.  A change that would break existing callers gets a new major version,
 C<v2>.
 
-=head2 Testing this workflow
+=head2 Testing these workflows
 
-This repository's own CI (F<.github/workflows/self-test.yml>) calls the
-workflow by its local path, against the small sample distribution that lives
-in this repository, so each push tests exactly the workflow it contains.
+This repository's own CI (F<.github/workflows/self-test.yml>) calls both
+workflows by their local paths, against the small sample distribution that
+lives in this repository, so each push tests exactly the workflows it
+contains.
 
 =head2 Things I learned while setting this up
 

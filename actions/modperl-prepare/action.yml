@@ -1,0 +1,60 @@
+---
+name: "Prepare Apache and mod_perl"
+description: >-
+  Build Apache httpd and mod_perl from source against the job's own Perl, and
+  create a non-root "github" user to run the tests as (Apache refuses to start
+  as root).  For a perldocker/perl-tester image.
+
+inputs:
+  httpd-url:
+    description: "URL of the Apache httpd release tarball to build."
+    required: false
+    default: "https://archive.apache.org/dist/httpd/httpd-2.4.58.tar.gz"
+  mod_perl-url:
+    description: "URL of the mod_perl release tarball to build."
+    required: false
+    default: "https://www.cpan.org/authors/id/S/SH/SHAY/mod_perl-2.0.13.tar.gz"
+
+runs:
+  using: composite
+  steps:
+    - name: Create the non-root user
+      shell: bash
+      run: |
+        apt-get update
+        apt-get install -y sudo adduser
+        adduser --uid 1001 github
+
+    # Built from source, as Debian's mod_perl package is built against the
+    # system Perl, not the one in the perl-tester image.  Both builds happen
+    # in the runner's temp directory, away from the caller's working tree.
+    - name: Build Apache httpd
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        HTTPD_URL: ${{ inputs.httpd-url }}
+      run: |
+        apt-get install -y wget libapr1 libapr1-dev libaprutil1 libaprutil1-dev libpcre2-dev
+        wget --no-verbose "$HTTPD_URL"
+        tar -xzf httpd-*.tar.gz
+        cd httpd-*/
+        ./configure --bindir=/usr/local/bin/ --with-mpm=prefork
+        make -j 4
+        make install
+        cd ..
+        rm -rf httpd-*
+
+    - name: Build mod_perl
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        MOD_PERL_URL: ${{ inputs.mod_perl-url }}
+      run: |
+        wget --no-verbose "$MOD_PERL_URL"
+        tar -xzf mod_perl-*.tar.gz
+        cd mod_perl-*/
+        perl Makefile.PL MP_NO_THREADS=1
+        make -j 4
+        make install
+        cd ..
+        rm -rf mod_perl-*

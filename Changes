@@ -1,4 +1,8 @@
 {{$NEXT}}
+    - New "dzil-ci-modperl.yml" workflow, for distributions that test against
+      Apache and mod_perl: the same two stages, plus a new "modperl-prepare"
+      composite action that builds both from source, with the tests run
+      verbosely as a non-root user.
 
 v1.0.1    2026-12-23 16:16:15-07:00 America/Vancouver
     - The workflow's steps now live in two composite actions, "dzil-prepare"
