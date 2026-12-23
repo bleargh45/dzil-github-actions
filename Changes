@@ -24,6 +24,8 @@
     - "dzil release" now also moves the "v1" tag to each new release.
     - "dzil release" now refuses to release with uncommitted changes, and runs
       the tests first.
+    - "dzil release" now pushes the release, its tag, and the moved "v1" tag
+      to GitHub.
 
 0.05      2023-03-12 20:50:59-07:00 America/Vancouver
     - Run a scheduled CI build weekly
