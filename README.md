@@ -51,15 +51,23 @@ would be performed by the Author, and then we carry forwards the distribution
 tarball into the second stage where we can test it against a matrix of different
 Perl versions.
 
-### Be aware... `actions/checkout@v2` does not always use `git`
+### Be aware... `actions/checkout` does not always use `git`
 
-Depending on what version of `git` is installed, `actions/checkout@v2` may
-instead use the GitHub REST API to check out your source.
+If `git` v2.18 or later is not installed, `actions/checkout` (v2 and later)
+instead uses the GitHub REST API to download your source, and you won't get a
+`.git/` directory.
 
-**If** you actually need to have a `.git/` directory around for any of the
-tests that you want to run, then use `actions/checkout@v1` instead.
+The `perldocker/perl-tester:*` images include `git`, so the workflows here
+(which use `actions/checkout@v3` inside those images) get a real `git`
+checkout.  **If** you need a `.git/` directory for any of your tests and you
+run them in some other container, make sure that it has `git` installed
+before the checkout step.
 
-### Use `perldocker/perl-tester:latest` during the first build
+### Use `perldocker/perl-tester` images for both builds
+
+The first build runs in `perldocker/perl-tester:latest`, and the second build
+runs each Perl version in the test matrix in its matching
+`perldocker/perl-tester:VERSION` image.
 
 The `perldocker/perl-tester:*` images _already_ have `Dist::Zilla` and a
 bunch of other testing related modules installed, and that helps save a **ton**
@@ -100,13 +108,22 @@ older release and does not support the ability for us to pass through
 
 ### Dump info on which version of Perl is being used
 
-While I might be asking for a `perl:5.14` container to run the tests in, that
-doesn't help much with figuring out what _minor_ version of Perl is running.
-Nor does it help indicate what patches (if any) are in use, or what settings
-were used to compile Perl.
+While I might be asking for a `perldocker/perl-tester:5.14` container to run
+the tests in, that doesn't help much with figuring out what _minor_ version of
+Perl is running.  Nor does it help indicate what patches (if any) are in use,
+or what settings were used to compile Perl.
 
 Thus, having a step that simply runs `perl -V` is useful.  While you may
 never need that info, the **one** time that you do, it will be worth having.
+
+For the same reason, the first build also runs `dzil --version`, so that you
+can tell which release of `Dist::Zilla` built the tarball.
+
+### Archive the install logs when a build fails
+
+If a job fails, it uploads its dependency install logs as a `build.log`
+artifact, so that you can see what went wrong: the `cpm` build logs from the
+first build, and the `cpanm` build logs from the second.
 
 # Author
 

@@ -2,6 +2,9 @@
     - Output information on DZil version.
     - Renamed to Dist-Zilla-GitHub-Actions, as the repository is now
       "dzil-github-actions".
+    - Documentation corrected to match the current workflows:
+      "actions/checkout" behaviour, "perl-tester" images in both stages, the
+      "dzil --version" step, and archiving of install logs on failure.
 
 0.05      2023-03-12 20:50:59-07:00 America/Vancouver
     - Run a scheduled CI build weekly

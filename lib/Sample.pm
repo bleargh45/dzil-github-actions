@@ -67,15 +67,23 @@ would be performed by the Author, and then we carry forwards the distribution
 tarball into the second stage where we can test it against a matrix of different
 Perl versions.
 
-=head3 Be aware... C<actions/checkout@v2> does not always use C<git>
+=head3 Be aware... C<actions/checkout> does not always use C<git>
 
-Depending on what version of C<git> is installed, C<actions/checkout@v2> may
-instead use the GitHub REST API to check out your source.
+If C<git> v2.18 or later is not installed, C<actions/checkout> (v2 and later)
+instead uses the GitHub REST API to download your source, and you won't get a
+F<.git/> directory.
 
-B<If> you actually need to have a F<.git/> directory around for any of the
-tests that you want to run, then use C<actions/checkout@v1> instead.
+The C<perldocker/perl-tester:*> images include C<git>, so the workflows here
+(which use C<actions/checkout@v3> inside those images) get a real C<git>
+checkout.  B<If> you need a F<.git/> directory for any of your tests and you
+run them in some other container, make sure that it has C<git> installed
+before the checkout step.
 
-=head3 Use C<perldocker/perl-tester:latest> during the first build
+=head3 Use C<perldocker/perl-tester> images for both builds
+
+The first build runs in C<perldocker/perl-tester:latest>, and the second build
+runs each Perl version in the test matrix in its matching
+C<perldocker/perl-tester:VERSION> image.
 
 The C<perldocker/perl-tester:*> images I<already> have C<Dist::Zilla> and a
 bunch of other testing related modules installed, and that helps save a B<ton>
@@ -116,13 +124,22 @@ C<--installdeps .>
 
 =head3 Dump info on which version of Perl is being used
 
-While I might be asking for a C<perl:5.14> container to run the tests in, that
-doesn't help much with figuring out what I<minor> version of Perl is running.
-Nor does it help indicate what patches (if any) are in use, or what settings
-were used to compile Perl.
+While I might be asking for a C<perldocker/perl-tester:5.14> container to run
+the tests in, that doesn't help much with figuring out what I<minor> version of
+Perl is running.  Nor does it help indicate what patches (if any) are in use,
+or what settings were used to compile Perl.
 
 Thus, having a step that simply runs C<perl -V> is useful.  While you may
 never need that info, the B<one> time that you do, it will be worth having.
+
+For the same reason, the first build also runs C<dzil --version>, so that you
+can tell which release of C<Dist::Zilla> built the tarball.
+
+=head3 Archive the install logs when a build fails
+
+If a job fails, it uploads its dependency install logs as a F<build.log>
+artifact, so that you can see what went wrong: the C<cpm> build logs from the
+first build, and the C<cpanm> build logs from the second.
 
 =head1 Author
 
