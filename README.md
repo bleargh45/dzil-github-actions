@@ -78,10 +78,10 @@ callers.
 
 - `build`
 
-    In `perldocker/perl-tester:latest`: checks out the source, installs my author
-    bundle ([Dist::Zilla::PluginBundle::Author::GTERMARS](https://metacpan.org/pod/Dist%3A%3AZilla%3A%3APluginBundle%3A%3AAuthor%3A%3AGTERMARS)) and any other missing
-    author dependencies, runs `dzil test --all`, then runs `dzil build` and
-    uploads the tarball.
+    In `perldocker/perl-tester:latest`: checks out the source, installs the
+    missing `Dist::Zilla` plugins and author dependencies (for my distributions,
+    that's my author bundle, [Dist::Zilla::PluginBundle::Author::GTERMARS](https://metacpan.org/pod/Dist%3A%3AZilla%3A%3APluginBundle%3A%3AAuthor%3A%3AGTERMARS)), runs
+    `dzil test --all`, then runs `dzil build` and uploads the tarball.
 
 - `test`
 
@@ -92,9 +92,11 @@ callers.
 Every job runs to completion (`fail-fast` is off), so one failing Perl version
 doesn't hide the results of the others.
 
-The author bundle is installed up front because `dzil` has to load every
-plugin in `dist.ini` before it can list what else is missing.  Distributions
-built with that bundle (and plugins it already depends upon) work as-is.
+Those are installed in two passes, because `dzil` has to load every plugin in
+`dist.ini` before it can list the author dependencies: `dzil authordeps`
+reads `dist.ini` without loading anything, and names the missing plugins and
+bundles; once they're installed, `dzil listdeps --author` lists the rest.  So
+any distribution whose plugins are on CPAN works, without naming them anywhere.
 
 ## Versioning
 
@@ -166,9 +168,9 @@ other stuff).
 
 [atoomic](https://github.com/atoomic) has provided with a series of
 [perl-actions](https://github.com/perl-actions) that we can use during our
-GitHub Actions workflows, including
-[perl-actions/install-with-cpm](https://github.com/perl-actions/install-with-cpm)
-which installs modules using [cpm](https://metacpan.org/release/App-cpm).
+GitHub Actions workflows (this workflow uses two of them), and the
+`perldocker/perl-tester` images come with
+[cpm](https://metacpan.org/release/App-cpm) already installed.
 
 `cpm` will install all of our dependencies in parallel, which will keep the
 time down on this initial build.
@@ -224,6 +226,5 @@ Graham TerMarsch (cpan@howlingfrog.com)
 - [Dist::Zilla](https://metacpan.org/pod/Dist%3A%3AZilla)
 - [perldocker/perl-tester](https://github.com/Perl/docker-perl-tester)
 - [perl-actions/perl-versions](https://github.com/perl-actions/perl-versions)
-- [perl-actions/install-with-cpm](https://github.com/perl-actions/install-with-cpm)
 - [perl-actions/install-with-cpanm](https://github.com/perl-actions/install-with-cpanm)
 - [Reusing workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)

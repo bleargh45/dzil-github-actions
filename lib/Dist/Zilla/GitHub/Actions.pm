@@ -93,10 +93,10 @@ test matrix.
 
 =item C<build>
 
-In C<perldocker/perl-tester:latest>: checks out the source, installs my author
-bundle (L<Dist::Zilla::PluginBundle::Author::GTERMARS>) and any other missing
-author dependencies, runs C<dzil test --all>, then runs C<dzil build> and
-uploads the tarball.
+In C<perldocker/perl-tester:latest>: checks out the source, installs the
+missing C<Dist::Zilla> plugins and author dependencies (for my distributions,
+that's my author bundle, L<Dist::Zilla::PluginBundle::Author::GTERMARS>), runs
+C<dzil test --all>, then runs C<dzil build> and uploads the tarball.
 
 =item C<test>
 
@@ -109,9 +109,11 @@ dependencies, then runs C<perl Makefile.PL>, C<make> and C<make test>.
 Every job runs to completion (C<fail-fast> is off), so one failing Perl version
 doesn't hide the results of the others.
 
-The author bundle is installed up front because C<dzil> has to load every
-plugin in F<dist.ini> before it can list what else is missing.  Distributions
-built with that bundle (and plugins it already depends upon) work as-is.
+Those are installed in two passes, because C<dzil> has to load every plugin in
+F<dist.ini> before it can list the author dependencies: C<dzil authordeps>
+reads F<dist.ini> without loading anything, and names the missing plugins and
+bundles; once they're installed, C<dzil listdeps --author> lists the rest.  So
+any distribution whose plugins are on CPAN works, without naming them anywhere.
 
 =head2 Versioning
 
@@ -188,9 +190,9 @@ other stuff).
 
 L<atoomic|https://github.com/atoomic> has provided with a series of
 L<perl-actions|https://github.com/perl-actions> that we can use during our
-GitHub Actions workflows, including
-L<perl-actions/install-with-cpm|https://github.com/perl-actions/install-with-cpm>
-which installs modules using L<cpm|https://metacpan.org/release/App-cpm>.
+GitHub Actions workflows (this workflow uses two of them), and the
+C<perldocker/perl-tester> images come with
+L<cpm|https://metacpan.org/release/App-cpm> already installed.
 
 C<cpm> will install all of our dependencies in parallel, which will keep the
 time down on this initial build.
@@ -250,8 +252,6 @@ Graham TerMarsch (cpan@howlingfrog.com)
 =item L<perldocker/perl-tester|https://github.com/Perl/docker-perl-tester>
 
 =item L<perl-actions/perl-versions|https://github.com/perl-actions/perl-versions>
-
-=item L<perl-actions/install-with-cpm|https://github.com/perl-actions/install-with-cpm>
 
 =item L<perl-actions/install-with-cpanm|https://github.com/perl-actions/install-with-cpanm>
 

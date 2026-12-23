@@ -76,15 +76,21 @@ jobs:
       - name: DZil version
         run: dzil --version
 
-      - name: Install CPM + Dist::Zilla Author Bundle
-        uses: perl-actions/install-with-cpm@v2
-        with:
-          sudo: false
-          install: Dist::Zilla::PluginBundle::Author::GTERMARS
+      # Two passes, because "dzil listdeps" has to load every plugin named in
+      # dist.ini before it can list anything, while "dzil authordeps" reads
+      # dist.ini without loading any of them.  So first install the missing
+      # plugins and bundles (for my dists, the author bundle), then the rest.
+      #
+      # With no module names, "cpm install" falls back to the cpanfile, so each
+      # pass is skipped when nothing is missing.
+      - name: Install Dist::Zilla plugins and bundles
+        run: |
+          deps=$(dzil authordeps --missing)
+          if [ -n "$deps" ]; then
+            cpm install -g --no-test --show-build-log-on-failure $deps
+          fi
 
       - name: Install author dependencies
-        # With no module names, "cpm install" falls back to the cpanfile, so
-        # skip it when nothing is missing.
         run: |
           deps=$(dzil listdeps --author --missing)
           if [ -n "$deps" ]; then
