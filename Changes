@@ -14,6 +14,8 @@
       "recommends" and "apt-packages" inputs.
     - README rewritten to document calling the reusable workflow: usage, inputs,
       what each job does, versioning, and how this repository tests it.
+    - Removed the old copy-in sample workflows ("workflows/*.yml"), now that
+      the reusable workflow replaces them.
 
 0.05      2023-03-12 20:50:59-07:00 America/Vancouver
     - Run a scheduled CI build weekly
