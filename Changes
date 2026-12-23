@@ -22,6 +22,8 @@
       "dzil authordeps" reports missing, instead of always installing my author
       bundle, so any dist whose plugins are on CPAN works.
     - "dzil release" now also moves the "v1" tag to each new release.
+    - "dzil release" now refuses to release with uncommitted changes, and runs
+      the tests first.
 
 0.05      2023-03-12 20:50:59-07:00 America/Vancouver
     - Run a scheduled CI build weekly
