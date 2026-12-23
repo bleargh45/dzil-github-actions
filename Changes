@@ -1,4 +1,6 @@
 {{$NEXT}}
+
+v1.0.1    2026-12-23 16:16:15-07:00 America/Vancouver
     - The workflow's steps now live in two composite actions, "dzil-prepare"
       and "dist-prepare", fetched from the workflow's own commit, so that
       other workflows can share them.  No change for callers.
