@@ -2,12 +2,13 @@ package Dist::Zilla::GitHub::Actions;
 
 our $VERSION = '0.06';
 
-# ABSTRACT: Sample GitHub Actions workflows, for a Dist::Zilla based distribution
+# ABSTRACT: Reusable GitHub Actions workflow, for Dist::Zilla based distributions
 
-=head1 Sample GitHub Actions workflow for Dist::Zilla based distributions
+=head1 Reusable GitHub Actions workflow for Dist::Zilla based distributions
 
-Here's a sample workflow for C<Dist::Zilla> based distributions, to use with
-GitHub Actions.
+Here's a reusable workflow for C<Dist::Zilla> based distributions, which other
+repositories call I<by reference> instead of copying a sample workflow into
+place.
 
 It's a two-staged build:
 
@@ -24,24 +25,106 @@ Sounds pretty simple, right?
 I thought so too, until I started setting it up.  :)
 
 Turned out there were a few hiccups that I'd bump into along the way, which I
-needed to get ironed out.
+needed to get ironed out.  And once I had it working, I found myself copying
+it into every one of my distributions, where each copy then drifted on its own.
+So now there's just the one copy, here, and everything else calls it.
 
-=head2 What you'll find here
+=head2 Usage
 
-The following F<workflows/> are provided, and are suitable for copying into
-your F<.github/workflows/> directory in your repository.
+Add a workflow to your distribution, such as F<.github/workflows/perl-ci.yml>,
+that calls the reusable workflow:
 
-=head3 F<workflows/perl-ci.yml>
+  ---
+  name: CI
 
-Two-stage workflow, suitable for I<most> of my needs.
+  on:
+    push:
+      branches: ["*"]
+    pull_request:
+      branches: ["*"]
+    schedule:
+      - cron: "15 6 * * 0"  # Once weekly, on Sundays
 
-=head3 F<workflows/perl-ci-with-recommends.yml>
+  jobs:
+    ci:
+      uses: bleargh45/dzil-github-actions/.github/workflows/dzil-ci.yml@v1
+      with:
+        since-perl: "5.10"
 
-Same two-stage workflow, but with separate matrix entries for running tests in
-the second stage "with" and "without" recommended dependencies installed.
+Your workflow owns the triggers; a reusable workflow can't define them for its
+callers.
 
-Useful when a distribution has "recommends", and I want to make sure that the
-test suite will pass even if those modules aren't installed.
+=head2 Inputs
+
+=over
+
+=item since-perl (required)
+
+The oldest Perl version to test the tarball against, e.g. C<"5.10">.  Every
+C<perldocker/perl-tester> version from there up to the latest is tested.
+
+Set it to the oldest Perl that the distribution supports.
+
+=item recommends (default: C<"without">)
+
+Whether the second stage installs the distribution's "recommends" dependencies:
+C<"without">, C<"with">, or C<"both">.
+
+C<"both"> runs the whole test matrix twice, once each way, which is useful for
+making sure that the test suite passes even if those modules aren't installed.
+Any other value fails the run.
+
+=item apt-packages (default: empty)
+
+Space-separated Debian packages to install in every job, for distributions
+that need a system library to build or test.
+
+=back
+
+=head2 What it does
+
+=over
+
+=item C<perl-versions>
+
+Asks L<perl-actions/perl-versions|https://github.com/perl-actions/perl-versions>
+which C<perldocker/perl-tester> images exist from C<since-perl> up, for the
+test matrix.
+
+=item C<build>
+
+In C<perldocker/perl-tester:latest>: checks out the source, installs my author
+bundle (L<Dist::Zilla::PluginBundle::Author::GTERMARS>) and any other missing
+author dependencies, runs C<dzil test --all>, then runs C<dzil build> and
+uploads the tarball.
+
+=item C<test>
+
+For each Perl version (and each C<recommends> setting) in its matching
+C<perldocker/perl-tester:VERSION> image: unpacks the tarball, installs its
+dependencies, then runs C<perl Makefile.PL>, C<make> and C<make test>.
+
+=back
+
+Every job runs to completion (C<fail-fast> is off), so one failing Perl version
+doesn't hide the results of the others.
+
+The author bundle is installed up front because C<dzil> has to load every
+plugin in F<dist.ini> before it can list what else is missing.  Distributions
+built with that bundle (and plugins it already depends upon) work as-is.
+
+=head2 Versioning
+
+Callers use the C<v1> tag, which moves forward with each compatible release.
+Each release also gets a fixed tag (e.g. C<v1.0.0>), for pinning or rolling
+back.  A change that would break existing callers gets a new major version,
+C<v2>.
+
+=head2 Testing this workflow
+
+This repository's own CI (F<.github/workflows/self-test.yml>) calls the
+workflow by its local path, against the small sample distribution that lives
+in this repository, so each push tests exactly the workflow it contains.
 
 =head2 Things I learned while setting this up
 
@@ -73,11 +156,10 @@ If C<git> v2.18 or later is not installed, C<actions/checkout> (v2 and later)
 instead uses the GitHub REST API to download your source, and you won't get a
 F<.git/> directory.
 
-The C<perldocker/perl-tester:*> images include C<git>, so the workflows here
-(which use C<actions/checkout@v3> inside those images) get a real C<git>
-checkout.  B<If> you need a F<.git/> directory for any of your tests and you
-run them in some other container, make sure that it has C<git> installed
-before the checkout step.
+The C<perldocker/perl-tester:*> images include C<git>, so this workflow gets a
+real C<git> checkout.  B<If> you need a F<.git/> directory for any of your
+tests and you run them in some other container, make sure that it has C<git>
+installed before the checkout step.
 
 =head3 Use C<perldocker/perl-tester> images for both builds
 
@@ -89,7 +171,15 @@ The C<perldocker/perl-tester:*> images I<already> have C<Dist::Zilla> and a
 bunch of other testing related modules installed, and that helps save a B<ton>
 of time during your build.
 
-=head3 Use C<perl-actions/install-with-cpm@stable> during the first build
+=head3 Let C<perl-actions/perl-versions> build the test matrix
+
+My copied workflows each had a hard-coded list of Perl versions, which had to
+be edited every time a new Perl was released, and which drifted apart.  Asking
+L<perl-actions/perl-versions|https://github.com/perl-actions/perl-versions>
+for every C<perl-tester> version from a minimum upwards means a new Perl joins
+the matrix on its own.
+
+=head3 Use C<cpm> during the first build
 
 Going on the presumption that you are using an Author Bundle of one sort or
 another, you likely only have a I<single> distribution that you need to install
@@ -105,22 +195,18 @@ which installs modules using L<cpm|https://metacpan.org/release/App-cpm>.
 C<cpm> will install all of our dependencies in parallel, which will keep the
 time down on this initial build.
 
-=head3 Use C<perl-actions/install-with-cpanm@v1> during the second build
+=head3 Use C<cpanm --installdeps .> during the second build
 
-Although L<cpanm|https://metacpan.org/release/App-cpanminus> won't install
-distributions in parallel, it B<will> install dependencies directly from your
-generated F<META.json> file (you B<did> use C<[MetaJSON]> in your F<dist.ini> to
-make sure that you generated a F<META.json> file, didn't you?)  Thus, no need to
-include a F<cpanfile> in the distribution tarball.
+L<cpanm|https://metacpan.org/release/App-cpanminus> (via
+L<perl-actions/install-with-cpanm|https://github.com/perl-actions/install-with-cpanm>)
+installs the dependencies straight from the distribution's own metadata, the
+same way that a CPAN client would for anyone else installing it.  Thus, no
+need to include a F<cpanfile> in the distribution tarball (you B<did> use
+C<[MetaJSON]> in your F<dist.ini> to make sure that you generated a
+F<META.json> file, didn't you?)
 
 Further, doing this install as C<cpanm --installdeps .> will ensure that you're
-installing I<just> the dependencies and not your module itself.  While I'd love
-to use C<cpm> here and get parallel installs, it does not yet support the
-C<--installdeps> command line option.
-
-Also, note that this one is C<@v1>, as (as of this writing), C<@stable> is an
-older release and does not support the ability for us to pass through
-C<--installdeps .>
+installing I<just> the dependencies and not your module itself.
 
 =head3 Dump info on which version of Perl is being used
 
@@ -137,9 +223,19 @@ can tell which release of C<Dist::Zilla> built the tarball.
 
 =head3 Archive the install logs when a build fails
 
-If a job fails, it uploads its dependency install logs as a F<build.log>
-artifact, so that you can see what went wrong: the C<cpm> build logs from the
-first build, and the C<cpanm> build logs from the second.
+If a job fails, it uploads its dependency install logs as an artifact, so that
+you can see what went wrong: the C<cpm> build logs from the first build, and
+the C<cpanm> build logs from the second.
+
+Artifact names have to be unique within a run, so each test job names its log
+after its own Perl version (and C<recommends> setting); otherwise only the
+first failing job's log would be kept.
+
+=head3 A reusable workflow can't take extra steps
+
+A caller can't add steps to a reusable workflow's jobs, so anything that varies
+between distributions has to be an input.  That's why there are so few of
+them, and why each one exists only because one of my distributions needed it.
 
 =head1 Author
 
@@ -153,9 +249,13 @@ Graham TerMarsch (cpan@howlingfrog.com)
 
 =item L<perldocker/perl-tester|https://github.com/Perl/docker-perl-tester>
 
+=item L<perl-actions/perl-versions|https://github.com/perl-actions/perl-versions>
+
 =item L<perl-actions/install-with-cpm|https://github.com/perl-actions/install-with-cpm>
 
 =item L<perl-actions/install-with-cpanm|https://github.com/perl-actions/install-with-cpanm>
+
+=item L<Reusing workflows|https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows>
 
 =back
 
