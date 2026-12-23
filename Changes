@@ -16,6 +16,8 @@
       what each job does, versioning, and how this repository tests it.
     - Removed the old copy-in sample workflows ("workflows/*.yml"), now that
       the reusable workflow replaces them.
+    - Versions are now "vX.Y.Z" tuples, starting at v1.0.0, so release tags
+      match the tags that callers of the workflow reference.
 
 0.05      2023-03-12 20:50:59-07:00 America/Vancouver
     - Run a scheduled CI build weekly

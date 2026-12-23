@@ -1,6 +1,6 @@
 package Dist::Zilla::GitHub::Actions;
 
-our $VERSION = '0.06';
+our $VERSION = 'v1.0.0';
 
 # ABSTRACT: Reusable GitHub Actions workflow, for Dist::Zilla based distributions
 
