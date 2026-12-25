@@ -1,4 +1,6 @@
 {{$NEXT}}
+
+v1.1.0    2026-12-25 16:24:30-07:00 America/Vancouver
     - New "dzil-ci-modperl.yml" workflow, for distributions that test against
       Apache and mod_perl: the same two stages, plus a new "modperl-prepare"
       composite action that builds both from source, with the tests run
